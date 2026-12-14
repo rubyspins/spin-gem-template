@@ -1,0 +1,214 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "optparse"
+require "pathname"
+
+module SpinGemTemplateGenerator
+  TEMPLATE_GEM = "spin-example"
+  TEMPLATE_REQ = "spin_example"
+  TEMPLATE_CONST = "SpinExample"
+
+  VALID_NAME_RE = /\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z/
+  VALID_CONST_RE = /\A[A-Z][A-Za-z0-9]*\z/
+  RESERVED_NAMES = %w[
+    spin spinel ruby bundler rubygems rack rake
+    object kernel module class string array hash io file dir
+    test tests lib bin build vendor ext spec
+  ].freeze
+
+  SKIP_ENTRIES = %w[
+    .git build vendor .bundle Gemfile.lock spin.lock
+  ].freeze
+
+  class Error < StandardError; end
+
+  module_function
+
+  def parse_name(raw)
+    name = raw.to_s.strip
+    raise Error, "Gem name is required (example: bin/new-gem spin-slug or bin/new-gem my-library)" if name.empty?
+    if name.include?("/") || name.include?("\\") || name.include?("..")
+      raise Error, "Unsafe gem name #{name.inspect}: path separators and '..' are not allowed"
+    end
+    unless VALID_NAME_RE.match?(name)
+      raise Error, "Invalid gem name #{name.inspect}: use lowercase letters, digits, and single hyphens (e.g. spin-slug, my-library)"
+    end
+    if RESERVED_NAMES.include?(name)
+      raise Error, "Reserved gem name #{name.inspect}: choose a distinct library name"
+    end
+
+    require_name = name.tr("-", "_")
+    const_name = name.split("-").map { |part| part.capitalize }.join
+    unless VALID_CONST_RE.match?(const_name)
+      raise Error, "Derived constant #{const_name.inspect} from #{name.inspect} is not a valid Ruby constant"
+    end
+
+    {
+      gem_name: name,
+      require_name: require_name,
+      const_name: const_name,
+      hyphenated: name != require_name,
+    }
+  end
+
+  def transform_text(content, names)
+    out = content.dup
+    # When gem_name has no hyphen (e.g. "mylib"), remove duplicate hyphenated file lines in gemspec
+    unless names[:hyphenated]
+      out.gsub!(/^[ \t]*"#{Regexp.escape(TEMPLATE_GEM)}\.rb",\n/, "")
+    end
+    out.gsub!(TEMPLATE_CONST, names[:const_name])
+    out.gsub!(TEMPLATE_REQ, names[:require_name])
+    out.gsub!(TEMPLATE_GEM, names[:gem_name])
+    out
+  end
+
+  def transform_relpath(relpath, names)
+    return nil if !names[:hyphenated] && (relpath == "lib/#{TEMPLATE_GEM}.rb" || relpath == "#{TEMPLATE_GEM}.rb")
+
+    relpath
+      .gsub(TEMPLATE_REQ, names[:require_name])
+      .gsub(TEMPLATE_GEM, names[:gem_name])
+  end
+
+  def collect_template_files(root)
+    files = []
+    Pathname.new(root).find do |path|
+      rel = path.relative_path_from(Pathname.new(root)).to_s
+      next if rel == "."
+
+      top = rel.split("/").first
+      if SKIP_ENTRIES.include?(top) || rel.end_with?(".gem")
+        Find.prune if path.directory?
+        next
+      end
+      next if path.directory?
+      next if rel == "bin/new-gem"
+
+      files << rel
+    end
+    files.sort
+  end
+
+  def generate_sibling(template_root:, raw_name:, parent_dir:)
+    names = parse_name(raw_name)
+    parent = File.expand_path(parent_dir)
+    dest = File.join(parent, names[:gem_name])
+
+    if File.exist?(dest) || File.symlink?(dest)
+      raise Error, "Destination already exists: #{dest} (refusing to overwrite; remove it or choose another name)"
+    end
+
+    template_real = File.realpath(template_root)
+    if dest == template_real || dest.start_with?("#{template_real}/")
+      raise Error, "Refusing to generate inside the template checkout (#{dest}); choose a sibling directory"
+    end
+
+    files = collect_template_files(template_root)
+    FileUtils.mkdir_p(dest)
+    begin
+      files.each do |rel|
+        target_rel = transform_relpath(rel, names)
+        next if target_rel.nil?
+
+        src = File.join(template_root, rel)
+        dst = File.join(dest, target_rel)
+        FileUtils.mkdir_p(File.dirname(dst))
+        raw = File.binread(src)
+        transformed = transform_text(raw, names)
+        File.binwrite(dst, transformed)
+        File.chmod(File.stat(src).mode & 0o777, dst)
+      end
+    rescue StandardError
+      FileUtils.rm_rf(dest)
+      raise
+    end
+
+    dest
+  end
+
+  def rename_in_place(template_root:, raw_name:)
+    names = parse_name(raw_name)
+    sentinel_gemspec = File.join(template_root, "#{TEMPLATE_GEM}.gemspec")
+    unless File.exist?(sentinel_gemspec)
+      raise Error, "In-place rename already ran or #{TEMPLATE_GEM}.gemspec is missing in #{template_root}"
+    end
+    if names[:gem_name] == TEMPLATE_GEM
+      raise Error, "Choose a new gem name different from #{TEMPLATE_GEM.inspect}"
+    end
+
+    files = collect_template_files(template_root)
+    staged = files.map do |rel|
+      src = File.join(template_root, rel)
+      target_rel = transform_relpath(rel, names)
+      mode = File.stat(src).mode & 0o777
+      content = target_rel ? transform_text(File.binread(src), names) : nil
+      [rel, target_rel, content, mode]
+    end
+
+    staged.each do |rel, target_rel, _content, _mode|
+      next if target_rel == rel
+
+      FileUtils.rm_f(File.join(template_root, rel))
+    end
+
+    staged.each do |_rel, target_rel, content, mode|
+      next if target_rel.nil?
+
+      dst = File.join(template_root, target_rel)
+      FileUtils.mkdir_p(File.dirname(dst))
+      File.binwrite(dst, content)
+      File.chmod(mode, dst)
+    end
+
+    FileUtils.rm_f(File.join(template_root, "bin/new-gem"))
+    template_root
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  require "find"
+
+  template_root = File.expand_path("..", __dir__)
+  parent_dir = File.dirname(template_root)
+  in_place = false
+
+  parser = OptionParser.new do |opts|
+    opts.banner = "Usage: bin/new-gem <gem-name> [--dir PARENT_DIR | --in-place]"
+    opts.separator ""
+    opts.separator "Create a new Spinel- and CRuby-compatible Ruby gem from this template."
+    opts.separator "Supports both spin-* names (e.g. spin-slug) and independent names (e.g. my-library)."
+    opts.separator ""
+    opts.separator "Prerequisites: Ruby >= 3.2, Bundler, and Spinel (spin + spinel on PATH) to run bin/verify."
+    opts.separator ""
+    opts.on("--dir DIR", "Parent directory for the new gem (default: sibling of template)") { |d| parent_dir = d }
+    opts.on("--in-place", "One-time rename inside a repository created via GitHub 'Use this template'") { in_place = true }
+    opts.on("-h", "--help", "Show this help message") do
+      puts opts
+      exit 0
+    end
+  end
+
+  begin
+    parser.parse!(ARGV)
+    raw_name = ARGV.shift
+    raise SpinGemTemplateGenerator::Error, "Unexpected extra arguments: #{ARGV.join(' ')}" unless ARGV.empty?
+
+    if in_place
+      dest = SpinGemTemplateGenerator.rename_in_place(template_root: template_root, raw_name: raw_name)
+      puts "Renamed template repository in place at #{dest}"
+    else
+      dest = SpinGemTemplateGenerator.generate_sibling(template_root: template_root, raw_name: raw_name, parent_dir: parent_dir)
+      puts "Created #{dest}"
+    end
+    puts "Next steps:"
+    puts "  cd #{dest}"
+    puts "  ./bin/verify"
+  rescue OptionParser::ParseError, SpinGemTemplateGenerator::Error => e
+    warn "error: #{e.message}"
+    warn parser.banner
+    exit 1
+  end
+end
