@@ -163,6 +163,7 @@ module SpinGemTemplateGenerator
       File.chmod(mode, dst)
     end
 
+    FileUtils.rm_rf(File.join(template_root, "build"))
     FileUtils.rm_f(File.join(template_root, "bin/new-gem"))
     template_root
   end
