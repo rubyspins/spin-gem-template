@@ -32,6 +32,14 @@ Then update the editable metadata in `spin-slug.gemspec`, `LICENSE`, and this `R
 ./bin/verify
 ```
 
+To emit a machine-readable compatibility report (including gem version, source digest, compiler repository and full revision, target, platform, adapter, entry points, commands, separated `compile`/`load`/`behavior`/`unsupported_or_skipped` stages, and outcome):
+
+```sh
+./bin/verify --spinel-root /path/to/spinel --report build/compat-report.json
+./bin/compat-report check build/compat-report.json --compiler-repo ... --compiler-rev ...
+./bin/compat-report table build/compat-report.json
+```
+
 `bin/verify` exits nonzero if any tool is missing, compilation fails, or CRuby and Spinel disagree:
 
 1. Checks version agreement across `spin.toml`, `lib/spin_example.rb`, and `spin-example.gemspec`.

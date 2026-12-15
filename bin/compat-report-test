@@ -1,0 +1,245 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+Encoding.default_external = Encoding::UTF_8
+
+# Self-tests for CompatReport (bin/compat-report) and optional bin/verify --report.
+# CRuby-only: lives under bin/ so `spin test` does not attempt to compile it.
+
+require "fileutils"
+require "json"
+require "open3"
+require "tmpdir"
+require_relative "support/compat_report"
+
+ROOT = File.expand_path("..", __dir__)
+@passed = 0
+@failed = 0
+
+def assert(cond, msg)
+  if cond
+    @passed += 1
+  else
+    @failed += 1
+    warn "FAIL: #{msg}"
+  end
+end
+
+def assert_eq(expected, actual, msg)
+  assert(expected == actual, "#{msg}: expected #{expected.inspect}, got #{actual.inspect}")
+end
+
+def base_valid_report(rev: "a" * 40, repo: "https://github.com/rubyspins/spinel", digest: "sha256:#{"1" * 64}")
+  CompatReport.finalize_report(
+    "subject" => {
+      "gem" => "demo-gem",
+      "version" => "0.1.0",
+      "source_digest" => digest,
+      "entry_point" => "lib/demo_gem.rb",
+    },
+    "compiler" => {
+      "name" => "spinel",
+      "repository" => repo,
+      "revision" => rev,
+      "version_string" => "spinel 2026.11.29 (#{rev[0, 10]})",
+      "cruby_version" => RUBY_DESCRIPTION,
+      "provenance_notes" => [],
+    },
+    "environment" => {
+      "target" => "native",
+      "platform" => "arm64-darwin24",
+      "adapter" => "none",
+    },
+    "commands" => [
+      { "label" => "spin build", "stage" => "compile", "argv" => %w[spin build], "exit_status" => 0 },
+    ],
+    "stages" => {
+      "compile" => { "status" => "pass", "checks" => [{ "name" => "spin-build", "status" => "pass", "detail" => "ok" }] },
+      "load" => { "status" => "pass", "checks" => [{ "name" => "require", "status" => "pass", "detail" => "ok" }] },
+      "behavior" => { "status" => "pass", "checks" => [{ "name" => "parity", "status" => "pass", "detail" => "ok" }] },
+    },
+    "unsupported_or_skipped" => [],
+  )
+end
+
+# 1. Valid report evaluates to verified
+valid = base_valid_report
+assert_eq("verified", valid.dig("outcome", "status"), "valid report status")
+assert_eq(true, valid.dig("outcome", "claim_valid"), "valid report claim_valid")
+
+# 2. Never infer a pass from missing evidence: compile+load pass, behavior not_run -> incomplete
+no_behavior = base_valid_report
+no_behavior["stages"]["behavior"] = CompatReport.empty_stage("not_run")
+ev = CompatReport.evaluate(no_behavior)
+assert_eq("incomplete", ev["status"], "missing behavior must be incomplete, never verified")
+assert_eq(false, ev["claim_valid"], "missing behavior claim_valid must be false")
+
+# 3. Never infer a pass from a stage claiming pass with empty checks array
+empty_checks = base_valid_report
+empty_checks["stages"]["behavior"] = { "status" => "pass", "checks" => [] }
+ev = CompatReport.evaluate(empty_checks)
+assert_eq("incomplete", ev["status"], "pass with empty checks must be incomplete")
+assert_eq(false, ev["claim_valid"], "pass with empty checks claim_valid must be false")
+
+# 4. Never infer a pass when compiler repository or full 40-char revision is missing
+short_rev = base_valid_report(rev: "befde675d6")
+assert_eq("incomplete", short_rev.dig("outcome", "status"), "short SHA must be incomplete")
+assert_eq(false, short_rev.dig("outcome", "claim_valid"), "short SHA claim_valid must be false")
+
+no_repo = base_valid_report(repo: nil)
+assert_eq("incomplete", no_repo.dig("outcome", "status"), "missing compiler repo must be incomplete")
+assert_eq(false, no_repo.dig("outcome", "claim_valid"), "missing compiler repo claim_valid must be false")
+
+# 5. Compile + load pass, deliberate behavior failure -> failed, preserving compile=pass and load=pass
+beh_fail = base_valid_report
+beh_fail["stages"]["behavior"] = {
+  "status" => "fail",
+  "checks" => [{ "name" => "parity", "status" => "fail", "detail" => "L2 cruby='a' spinel='b'" }],
+}
+ev = CompatReport.evaluate(beh_fail)
+assert_eq("failed", ev["status"], "behavior fail must yield outcome=failed")
+assert_eq(false, ev["claim_valid"], "behavior fail claim_valid must be false")
+assert_eq(["behavior"], ev["failed_stages"], "only behavior stage should be in failed_stages")
+assert_eq("pass", beh_fail.dig("stages", "compile", "status"), "compile stays pass")
+assert_eq("pass", beh_fail.dig("stages", "load", "status"), "load stays pass")
+
+# 6. Changing compiler revision or repository invalidates previous claim (no sticky-verified)
+check_same = CompatReport.check_claim([valid], expected: {
+  gem: "demo-gem",
+  version: "0.1.0",
+  source_digest: "sha256:#{"1" * 64}",
+  compiler_repository: "https://github.com/rubyspins/spinel",
+  compiler_revision: "a" * 40,
+  target: "native",
+  platform: "arm64-darwin24",
+  adapter: "none",
+})
+assert_eq(true, check_same["valid"], "exact matching claim should be valid")
+
+check_new_rev = CompatReport.check_claim([valid], expected: {
+  gem: "demo-gem",
+  version: "0.1.0",
+  source_digest: "sha256:#{"1" * 64}",
+  compiler_repository: "https://github.com/rubyspins/spinel",
+  compiler_revision: "b" * 40,
+  target: "native",
+  platform: "arm64-darwin24",
+  adapter: "none",
+})
+assert_eq(false, check_new_rev["valid"], "new compiler rev must invalidate prior claim")
+assert_eq("invalidated", check_new_rev["status"], "status should be invalidated")
+assert(check_new_rev["reasons"].any? { |r| r.start_with?("compiler_revision_changed:") }, "reason names compiler_revision_changed")
+
+check_new_repo = CompatReport.check_claim([valid], expected: {
+  gem: "demo-gem",
+  version: "0.1.0",
+  source_digest: "sha256:#{"1" * 64}",
+  compiler_repository: "https://github.com/matz/spinel",
+  compiler_revision: "a" * 40,
+  target: "native",
+  platform: "arm64-darwin24",
+  adapter: "none",
+})
+assert_eq(false, check_new_repo["valid"], "different compiler repo must invalidate prior claim")
+assert(check_new_repo["reasons"].any? { |r| r.start_with?("compiler_repository_changed:") }, "reason names compiler_repository_changed")
+
+check_new_src = CompatReport.check_claim([valid], expected: {
+  gem: "demo-gem",
+  version: "0.1.0",
+  source_digest: "sha256:#{"2" * 64}",
+  compiler_repository: "https://github.com/rubyspins/spinel",
+  compiler_revision: "a" * 40,
+  target: "native",
+  platform: "arm64-darwin24",
+  adapter: "none",
+})
+assert_eq(false, check_new_src["valid"], "changed source digest must invalidate prior claim")
+assert(check_new_src["reasons"].any? { |r| r.start_with?("source_digest_changed:") }, "reason names source_digest_changed")
+
+# 7. Latest entry in append-only JSONL ledger supersedes an earlier verified entry for same key
+check_regressed = CompatReport.check_claim([valid, CompatReport.finalize_report(beh_fail)], expected: {
+  gem: "demo-gem",
+  version: "0.1.0",
+  source_digest: "sha256:#{"1" * 64}",
+  compiler_repository: "https://github.com/rubyspins/spinel",
+  compiler_revision: "a" * 40,
+  target: "native",
+  platform: "arm64-darwin24",
+  adapter: "none",
+})
+assert_eq(false, check_regressed["valid"], "newer failure supersedes earlier verified claim")
+assert_eq("failed", check_regressed["status"], "superseding status is failed")
+
+# 8. Consuming Road bin/probe --ruby-only JSON NEVER claims native verified
+ruby_only_probe = {
+  "platform" => "Darwin 24.6.0 arm64",
+  "ruby" => RUBY_DESCRIPTION,
+  "mode" => "ruby-only",
+  "checks" => {
+    "meta/version" => { "status" => "pass", "diagnostic" => "Road::VERSION 0.8.0" },
+    "parity/routes" => { "status" => "pass", "diagnostic" => "ok" },
+  },
+}
+consumed_ruby = CompatReport.from_road_probe(
+  ruby_only_probe,
+  source_digest: "sha256:#{"3" * 64}",
+)
+assert_eq("skipped", consumed_ruby.dig("stages", "compile", "status"), "ruby-only probe compile stage is skipped")
+assert_eq("incomplete", consumed_ruby.dig("outcome", "status"), "ruby-only probe cannot claim verified")
+assert_eq(false, consumed_ruby.dig("outcome", "claim_valid"), "ruby-only probe claim_valid is false")
+assert(!consumed_ruby["unsupported_or_skipped"].empty?, "ruby-only probe lists native-compilation as skipped")
+
+# 9. Consuming Road bin/probe native JSON with full provenance yields verified
+native_probe = {
+  "platform" => "Darwin 24.6.0 arm64",
+  "ruby" => RUBY_DESCRIPTION,
+  "spinel" => "befde675d60c2da3b7c79623d037a88dc299922a",
+  "compiler" => "spinel 2026.11.29+5442 (befde675d6)",
+  "checks" => {
+    "meta/version" => { "status" => "pass", "diagnostic" => "Road::VERSION 0.8.0" },
+    "parity/routes" => { "status" => "pass", "diagnostic" => "identical" },
+  },
+}
+consumed_native = CompatReport.from_road_probe(
+  native_probe,
+  source_digest: "sha256:#{"4" * 64}",
+  compiler_repo: "https://github.com/rubyspins/spinel",
+)
+assert_eq("verified", consumed_native.dig("outcome", "status"), "native probe with full provenance is verified")
+assert_eq(true, consumed_native.dig("outcome", "claim_valid"), "native probe claim_valid is true")
+
+# 10. Markdown support table rendering includes all separated stage columns
+table = CompatReport.format_table([valid, beh_fail, consumed_ruby])
+assert(table.include?("| Gem | Version | Compiler |"), "table has header")
+assert(table.include?("| pass | pass | fail |"), "table separates compile=pass load=pass behavior=fail")
+assert(table.include?("| skipped | pass | pass |"), "table shows skipped compile for ruby-only")
+
+# 11. CLI round-trip (record -> check -> table)
+Dir.mktmpdir("compat-cli-test-") do |tmp|
+  r_path = File.join(tmp, "valid.json")
+  l_path = File.join(tmp, "ledger.jsonl")
+  File.write(r_path, JSON.pretty_generate(valid))
+
+  _out, err, st = Open3.capture3(File.join(ROOT, "bin/compat-report"), "record", r_path, "--ledger", l_path)
+  assert(st.success?, "CLI record succeeds: #{err}")
+
+  out, _err, st = Open3.capture3(
+    File.join(ROOT, "bin/compat-report"), "check", l_path,
+    "--gem", "demo-gem", "--version", "0.1.0",
+    "--compiler-repo", "rubyspins/spinel",
+    "--compiler-rev", "a" * 40,
+  )
+  assert(st.success?, "CLI check succeeds on matching compiler: #{out}")
+
+  out, _err, st = Open3.capture3(
+    File.join(ROOT, "bin/compat-report"), "check", l_path,
+    "--gem", "demo-gem", "--version", "0.1.0",
+    "--compiler-repo", "rubyspins/spinel",
+    "--compiler-rev", "c" * 40,
+  )
+  assert(!st.success?, "CLI check fails when compiler rev changes")
+  assert(JSON.parse(out)["status"] == "invalidated", "CLI check reports invalidated")
+end
+
+puts "compat-report-test: #{@passed} passed, #{@failed} failed"
+exit(@failed.zero? ? 0 : 1)

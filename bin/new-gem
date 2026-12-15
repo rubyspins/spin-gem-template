@@ -87,7 +87,7 @@ module SpinGemTemplateGenerator
         next
       end
       next if path.directory?
-      next if rel == "bin/new-gem"
+      next if rel == "bin/new-gem" || rel == "bin/compat-report-test"
 
       files << rel
     end
