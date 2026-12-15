@@ -66,7 +66,9 @@ jobs:
           spinel --version
 
       - name: Run CRuby, RubyGems, Bundler, and Spinel parity verification
-        run: ./bin/verify
+        run: |
+          [ ! -x ./bin/compat-report-test ] || ./bin/compat-report-test
+          ./bin/verify
 
   upstream-master:
     name: Track upstream matz/spinel master (non-blocking)
