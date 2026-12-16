@@ -7,6 +7,16 @@
 3. Run `./bin/verify`. Both CRuby (isolated gem + Bundler) and Spinel (`spin test` + sibling native consumer) must match byte for byte.
 4. Keep CRuby-only test dependencies outside `test/*.rb` so `spin test` stays self-contained.
 
+## Testing index resolution locally
+
+Run `./bin/verify --index` to add the disposable Git index check. It exercises
+exact and compatible versions, transitive pins, replay from a lock and stale
+cache recovery. It also checks diagnostics for a missing loader, a missing
+dependency and a manifest version that differs from the index entry.
+
+The index check starts with an empty home and allows Git's local file transport
+only. It creates and removes synthetic repositories as part of the run.
+
 ## Reporting Spinel differences
 
 If a small pure-Ruby example behaves differently on CRuby vs Spinel:
