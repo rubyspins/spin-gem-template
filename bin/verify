@@ -32,6 +32,7 @@ options = {
 
 OptionParser.new do |opts|
   opts.banner = "Usage: bin/verify [options]"
+  opts.on("--index", "Verify an isolated disposable Git index") { options[:index] = true }
   opts.on("--report PATH", "Write a machine-readable compatibility JSON report to PATH") { |v| options[:report_path] = v }
   opts.on("--spinel-root DIR", "Use Spinel checkout at DIR (prepends DIR/bin to PATH)") { |v| options[:spinel_root] = v }
   opts.on("--compiler-repo URL", "Explicit compiler repository URL or owner/repo") { |v| options[:compiler_repo] = v }
@@ -477,6 +478,19 @@ end
 
 if !behavioral_failures.empty?
   fail_verify(behavioral_failures.join(" | "), options: options)
+end
+
+if options[:index]
+  require_relative "support/index_consumer"
+  begin
+    IndexConsumer.verify
+    $behavior_checks << {"name" => "native-consumer-index", "status" => "pass",
+                          "detail" => "matched fixture output and verified lock replay and diagnostics"}
+  rescue IndexConsumer::Failure => error
+    $behavior_checks << {"name" => "native-consumer-index", "status" => "fail",
+                          "detail" => error.message}
+    fail_verify(error.message, options: options)
+  end
 end
 
 finalized = write_report_if_requested(options)
