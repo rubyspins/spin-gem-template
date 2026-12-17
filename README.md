@@ -82,7 +82,7 @@ Report only verified combinations here. Distinguish upstream `matz/spinel` relea
 
 - `spin` resolves package root requires relative to the package root, while RubyGems/Bundler resolves from `lib/`. Keeping the thin root and `lib/` forwarding files bridges both worlds with one implementation.
 - Dynamic `require` expressions and runtime `$LOAD_PATH` mutations are unsupported under Spinel AOT (`--strict-require` / `spin build`); keep every `require` literal.
-- Publishing to RubyGems and `spin-index` is intentionally manual so maintainers review versions, metadata, and compatibility tables before shipping.
+- Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: it pushes the gem to RubyGems and creates the GitHub release from `CHANGELOG.md`, so the two never drift. Add the new gem as a trusted publisher on rubygems.org first. Publishing to `spin-index` stays manual.
 
 ## License
 
