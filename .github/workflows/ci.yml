@@ -59,10 +59,14 @@ jobs:
         shell: bash
         run: echo "${HOME}/.cache/spinel/${SPINEL_RELEASE_TAG}/bin" >> "${GITHUB_PATH}"
 
+      - name: Install rbs
+        run: gem install --no-document rbs
+
       - name: Print toolchain versions
         run: |
           ruby --version
           bundle --version
+          rbs --version
           spinel --version
 
       - name: Run CRuby, RubyGems, Bundler, and Spinel parity verification
@@ -89,6 +93,7 @@ jobs:
           make deps
           make -j"$(nproc)"
           echo "${HOME}/spinel-master/bin" >> "${GITHUB_PATH}"
+      - run: gem install --no-document rbs
       - name: Verify against upstream master
         run: |
           spinel --version
