@@ -88,14 +88,14 @@ Report only verified combinations here. Distinguish upstream `matz/spinel` relea
 | --- | --- | --- | --- | --- |
 | CRuby | `4.0.10` (`a704b7cd95`) | macOS arm64 | — | Direct test, isolated gem install, `Bundler.require`, dual-order load |
 | Spinel (fork pin) | `2026.11.29+5440` (`2cee0d012074`) | macOS arm64 | Apple clang 17.0.0 | `spin test`, sibling `--path` and `--git` consumer apps |
-| Spinel (upstream release) | `2026.11.29` (`355f03cb3c2b`) | Linux amd64, macOS arm64 | System `cc` | Configured in `.github/workflows/ci.yml` (verified in CI) |
+| Spinel (upstream release) | `2026.12.22.1` (`955e161b4b8b`) | Linux amd64, macOS arm64 | System `cc` | Configured in `.github/workflows/ci.yml` (verified in CI) |
 
-### Upstream Spinel references (pinned to `2026.11.29`)
+### Upstream Spinel references (pinned to `2026.12.22.1`)
 
-- [Library workflow (`docs/spin.md`)](https://github.com/matz/spinel/blob/355f03cb3c2b2fa2ce345dce8986419a0e8b815d/docs/spin.md#starting-a-library)
-- [Limitations (`docs/limitations.md`)](https://github.com/matz/spinel/blob/355f03cb3c2b2fa2ce345dce8986419a0e8b815d/docs/limitations.md)
-- [`require` resolution (`docs/require.md`)](https://github.com/matz/spinel/blob/355f03cb3c2b2fa2ce345dce8986419a0e8b815d/docs/require.md)
-- [Upstream contribution guidance (`CONTRIBUTING.md`)](https://github.com/matz/spinel/blob/355f03cb3c2b2fa2ce345dce8986419a0e8b815d/CONTRIBUTING.md)
+- [Library workflow (`docs/spin.md`)](https://github.com/matz/spinel/blob/955e161b4b8b7ddd0b366c81505caae6a6588631/docs/spin.md#starting-a-library)
+- [Limitations (`docs/limitations.md`)](https://github.com/matz/spinel/blob/955e161b4b8b7ddd0b366c81505caae6a6588631/docs/limitations.md)
+- [`require` resolution (`docs/require.md`)](https://github.com/matz/spinel/blob/955e161b4b8b7ddd0b366c81505caae6a6588631/docs/require.md)
+- [Upstream contribution guidance (`CONTRIBUTING.md`)](https://github.com/matz/spinel/blob/955e161b4b8b7ddd0b366c81505caae6a6588631/CONTRIBUTING.md)
 
 ### Known gaps
 
