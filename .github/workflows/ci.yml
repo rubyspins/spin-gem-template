@@ -13,7 +13,7 @@ permissions:
 
 env:
   # Official upstream matz/spinel release tarball (includes vendored libprism)
-  SPINEL_RELEASE_TAG: "2026.11.29"
+  SPINEL_RELEASE_TAG: "2026.12.22.1"
 
 jobs:
   verify:
