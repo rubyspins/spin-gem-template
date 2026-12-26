@@ -88,7 +88,7 @@ Report only verified combinations here. Distinguish upstream `matz/spinel` relea
 | --- | --- | --- | --- | --- |
 | CRuby | `4.0.10` (`a704b7cd95`) | macOS arm64 | — | Direct test, isolated gem install, `Bundler.require`, dual-order load |
 | Spinel (fork pin) | `2026.11.29+5440` (`2cee0d012074`) | macOS arm64 | Apple clang 17.0.0 | `spin test`, sibling `--path` and `--git` consumer apps |
-| Spinel (upstream release) | `2026.12.22.1` (`955e161b4b8b`) | Linux amd64, macOS arm64 | System `cc` | Configured in `.github/workflows/ci.yml` (verified in CI) |
+| Spinel (upstream release) | `2026.12.22.1` (`955e161b4b8b`) | Linux amd64, macOS arm64 | System `cc` | Configured in `.spinel-version` (verified in CI) |
 
 ### Upstream Spinel references (pinned to `2026.12.22.1`)
 

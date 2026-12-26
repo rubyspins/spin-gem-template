@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Official upstream matz/spinel release tarball (includes vendored libprism)
-  SPINEL_RELEASE_TAG: "2026.12.22.1"
-
 jobs:
   verify:
     name: Verify (${{ matrix.os }})
@@ -30,34 +26,10 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      - name: Restore cached Spinel ${{ env.SPINEL_RELEASE_TAG }}
-        id: spinel-cache
-        uses: actions/cache@v6
+      - uses: rubyspins/spinel-check@main # reads .spinel-version
         with:
-          path: ~/.cache/spinel/${{ env.SPINEL_RELEASE_TAG }}
-          key: spinel-${{ runner.os }}-${{ runner.arch }}-${{ env.SPINEL_RELEASE_TAG }}
-
-      - name: Build pinned Spinel release if not cached
-        if: steps.spinel-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          INSTALL_DIR="${HOME}/.cache/spinel/${SPINEL_RELEASE_TAG}"
-          TMP_DIR="$(mktemp -d)"
-          trap 'rm -rf "${TMP_DIR}"' EXIT
-          TARBALL="${TMP_DIR}/spinel-${SPINEL_RELEASE_TAG}.tar.xz"
-          curl -fsSL --retry 3 --retry-delay 2 \
-            -o "${TARBALL}" \
-            "https://github.com/matz/spinel/releases/download/${SPINEL_RELEASE_TAG}/spinel-${SPINEL_RELEASE_TAG}.tar.xz"
-          mkdir -p "${TMP_DIR}/src"
-          tar -xJf "${TARBALL}" --strip-components=1 -C "${TMP_DIR}/src"
-          JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
-          make -C "${TMP_DIR}/src" -j"${JOBS}"
-          make -C "${TMP_DIR}/src" install PREFIX="${INSTALL_DIR}"
-
-      - name: Add Spinel to PATH
-        shell: bash
-        run: echo "${HOME}/.cache/spinel/${SPINEL_RELEASE_TAG}/bin" >> "${GITHUB_PATH}"
+          checkout: true
+          command: ""
 
       - name: Install rbs
         run: gem install --no-document rbs
