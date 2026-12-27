@@ -49,9 +49,9 @@ end.parse!(ARGV)
 if options[:spinel_root] && !options[:spinel_root].empty?
   spinel_root_abs = File.expand_path(options[:spinel_root])
   spinel_bin_dir = File.join(spinel_root_abs, "bin")
-  if File.directory?(spinel_bin_dir)
-    ENV["PATH"] = "#{spinel_bin_dir}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH", "")}"
-  end
+  # Never fall back to another Spinel on PATH: the checks would pass on the wrong one.
+  abort "No Spinel in #{spinel_root_abs}" unless File.executable?(File.join(spinel_bin_dir, "spinel"))
+  ENV["PATH"] = "#{spinel_bin_dir}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH", "")}"
   options[:spinel_root] = spinel_root_abs
 end
 
@@ -176,10 +176,10 @@ def discover_package(root, options:)
   lib_file = File.join(root, "lib", "#{require_name}.rb")
   fail_verify("Missing canonical implementation file lib/#{require_name}.rb", options: options) unless File.exist?(lib_file)
 
-  lib_version = File.read(lib_file)[/^\s*VERSION\s*=\s*"([^"]+)"/, 1]
-  fail_verify("Could not parse VERSION from lib/#{require_name}.rb", options: options) unless lib_version
+  lib_version = File.read(File.join(File.dirname(lib_file), require_name, "version.rb"))[/^\s*VERSION\s*=\s*"([^"]+)"/, 1]
+  fail_verify("Could not parse VERSION from lib/#{require_name}/version.rb", options: options) unless lib_version
   if lib_version != toml_version
-    fail_verify("Version mismatch: spin.toml has #{toml_version}, lib/#{require_name}.rb has #{lib_version}", options: options)
+    fail_verify("Version mismatch: spin.toml has #{toml_version}, lib/#{require_name}/version.rb has #{lib_version}", options: options)
   end
 
   spec = Gem::Specification.load(gemspec_path)

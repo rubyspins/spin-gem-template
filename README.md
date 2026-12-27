@@ -42,7 +42,7 @@ To emit a machine-readable compatibility report (including gem version, source d
 
 `bin/verify` exits nonzero if any tool is missing, compilation fails, or CRuby and Spinel disagree:
 
-1. Checks version agreement across `spin.toml`, `lib/spin_example.rb`, and `spin-example.gemspec`.
+1. Checks version agreement across `spin.toml`, `lib/spin_example/version.rb`, and `spin-example.gemspec`.
 2. Runs `ruby -Ilib test/spin_example_test.rb` and `spin test` against the committed `test/spin_example_test.expected` snapshot (never silently regenerating snapshots).
 3. Validates `sig/` with `rbs -I sig validate` and builds the same test with Spinel seeded from it (`--rbs sig --strict-rbs`, C compiled with `-DSP_RBS_CHECK`), against the same snapshot.
 4. Builds and installs the `.gem` into an isolated `GEM_HOME`/`GEM_PATH`, runs `bundle install --local` with a plain `Gemfile` (`gem "spin-example"`, no `require:` override), asserts `Bundler.require` defines the exact constant and version, and checks both require orders execute initialization exactly once, and checks the installed gem ships `sig/spin_example.rbs`.
@@ -53,6 +53,7 @@ To emit a machine-readable compatibility report (including gem version, source d
 | File | Responsibility |
 | --- | --- |
 | `lib/spin_example.rb` | Canonical `SpinExample` implementation |
+| `lib/spin_example/version.rb` | The version alone, so Bundler can read the gemspec before dependencies are installed |
 | `lib/spin-example.rb` | `require_relative "spin_example"` for plain `Bundler.require` |
 | `spin-example.rb` | `require_relative "lib/spin_example"` for `spin` package default `require "spin-example"` |
 | `spin_example.rb` | `require_relative "lib/spin_example"` for explicit native `require "spin_example"` |
