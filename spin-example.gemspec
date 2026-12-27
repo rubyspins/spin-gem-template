@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "lib/spin_example"
+require_relative "lib/spin_example/version"
 
 Gem::Specification.new do |spec|
   spec.name = "spin-example"

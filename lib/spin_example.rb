@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-module SpinExample
-  VERSION = "0.1.0"
+require_relative "spin_example/version"
 
+module SpinExample
   @init_count = (@init_count || 0) + 1
 
   def self.init_count
