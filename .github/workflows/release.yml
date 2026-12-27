@@ -35,7 +35,7 @@ jobs:
           ruby-version: "3.4"
       - name: Check the tag is on main and matches the gemspec
         run: |
-          if ! git merge-base --is-ancestor HEAD origin/main; then
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
             echo "::error::Tag $TAG is not on main"
             exit 1
           fi
