@@ -26,7 +26,7 @@ module SpinGemTemplateGenerator
 
   class Error < StandardError; end
 
-  module_function
+  extend self
 
   def parse_name(raw)
     name = raw.to_s.strip
@@ -40,7 +40,7 @@ module SpinGemTemplateGenerator
     raise Error, "Reserved gem name #{name.inspect}: choose a distinct library name" if RESERVED_NAMES.include?(name)
 
     require_name = name.tr("-", "_")
-    const_name = name.split("-").map { |part| part.capitalize }.join
+    const_name = name.split("-").map(&:capitalize).join
     raise Error, "Derived constant #{const_name.inspect} from #{name.inspect} is not a valid Ruby constant" unless VALID_CONST_RE.match?(const_name)
 
     {
@@ -146,7 +146,8 @@ module SpinGemTemplateGenerator
       FileUtils.rm_f(File.join(template_root, rel))
     end
 
-    staged.each do |_rel, target_rel, content, mode|
+    # Every old file goes before the first new one is written.
+    staged.each do |_rel, target_rel, content, mode| # rubocop:disable Style/CombinableLoops
       next if target_rel.nil?
 
       dst = File.join(template_root, target_rel)
