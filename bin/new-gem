@@ -21,7 +21,7 @@ module SpinGemTemplateGenerator
   ].freeze
 
   SKIP_ENTRIES = %w[
-    .git build vendor .bundle Gemfile.lock spin.lock
+    .git .git-blame-ignore-revs build vendor .bundle Gemfile.lock spin.lock
   ].freeze
 
   class Error < StandardError; end
@@ -157,7 +157,7 @@ module SpinGemTemplateGenerator
     end
 
     FileUtils.rm_rf(File.join(template_root, "build"))
-    FileUtils.rm_f(File.join(template_root, "bin/new-gem"))
+    FileUtils.rm_f([File.join(template_root, "bin/new-gem"), File.join(template_root, ".git-blame-ignore-revs")])
     template_root
   end
 end
