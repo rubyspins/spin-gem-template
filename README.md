@@ -48,6 +48,10 @@ To emit a machine-readable compatibility report (including gem version, source d
 4. Builds and installs the `.gem` into an isolated `GEM_HOME`/`GEM_PATH`, runs `bundle install --local` with a plain `Gemfile` (`gem "spin-example"`, no `require:` override), asserts `Bundler.require` defines the exact constant and version, and checks both require orders execute initialization exactly once, and checks the installed gem ships `sig/spin_example.rbs`.
 5. Scaffolds an independent sibling Spinel app (`spin new consumer && spin add spin-example --path ...`), tests each literal `require` spelling via `spin run`, and compares stdout and exit status against the installed CRuby gem.
 
+### Lint
+
+`bin/lint` checks the code with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint), and `bin/lint -a` fixes what it safely can.
+
 ## Package layout (one implementation)
 
 | File | Responsibility |

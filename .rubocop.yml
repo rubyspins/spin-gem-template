@@ -1,0 +1,17 @@
+inherit_gem:
+  spin-lint: config/rubocop.yml
+inherit_mode:
+  merge: [Exclude]
+
+# The packaging tools are scripts that run by themselves.
+Metrics:
+  Exclude: [bin/**/*]
+Style/GlobalVars:
+  Exclude: [bin/**/*]
+Lint/DuplicateBranch:
+  Exclude: [bin/support/compat_report.rb]
+# The require spellings `gem "spin-example"` and spin use.
+Naming/FileName:
+  Exclude: [spin-example.rb, lib/spin-example.rb]
+Gemspec/DevelopmentDependencies:
+  Enabled: false # rbs stays in the gemspec
