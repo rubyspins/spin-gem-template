@@ -19,9 +19,10 @@ Gem::Specification.new do |spec|
     "spin-example.rb",
     "spin_example.rb",
     *Dir.glob("lib/**/*.rb", base: __dir__).sort,
-    *Dir.glob("sig/**/*.rbs", base: __dir__).sort,
+    *Dir.glob("sig/**/*.rbs", base: __dir__).sort
   ].uniq
   spec.require_paths = ["lib"]
   # rbs -I sig validate checks the signatures in sig/ (bin/verify runs it).
   spec.add_development_dependency "rbs", ">= 3.4", "< 5"
+  spec.metadata["rubygems_mfa_required"] = "true"
 end

@@ -37,30 +37,24 @@ module SpinGemTemplateGenerator
     unless VALID_NAME_RE.match?(name)
       raise Error, "Invalid gem name #{name.inspect}: use lowercase letters, digits, and single hyphens (e.g. spin-slug, my-library)"
     end
-    if RESERVED_NAMES.include?(name)
-      raise Error, "Reserved gem name #{name.inspect}: choose a distinct library name"
-    end
+    raise Error, "Reserved gem name #{name.inspect}: choose a distinct library name" if RESERVED_NAMES.include?(name)
 
     require_name = name.tr("-", "_")
     const_name = name.split("-").map { |part| part.capitalize }.join
-    unless VALID_CONST_RE.match?(const_name)
-      raise Error, "Derived constant #{const_name.inspect} from #{name.inspect} is not a valid Ruby constant"
-    end
+    raise Error, "Derived constant #{const_name.inspect} from #{name.inspect} is not a valid Ruby constant" unless VALID_CONST_RE.match?(const_name)
 
     {
       gem_name: name,
-      require_name: require_name,
-      const_name: const_name,
-      hyphenated: name != require_name,
+      require_name:,
+      const_name:,
+      hyphenated: name != require_name
     }
   end
 
   def transform_text(content, names)
     out = content.dup
     # When gem_name has no hyphen (e.g. "mylib"), remove duplicate hyphenated file lines in gemspec
-    unless names[:hyphenated]
-      out.gsub!(/^[ \t]*"#{Regexp.escape(TEMPLATE_GEM)}\.rb",\n/, "")
-    end
+    out.gsub!(/^[ \t]*"#{Regexp.escape(TEMPLATE_GEM)}\.rb",\n/o, "") unless names[:hyphenated]
     out.gsub!(TEMPLATE_CONST, names[:const_name])
     out.gsub!(TEMPLATE_REQ, names[:require_name])
     out.gsub!(TEMPLATE_GEM, names[:gem_name])
@@ -134,12 +128,8 @@ module SpinGemTemplateGenerator
   def rename_in_place(template_root:, raw_name:)
     names = parse_name(raw_name)
     sentinel_gemspec = File.join(template_root, "#{TEMPLATE_GEM}.gemspec")
-    unless File.exist?(sentinel_gemspec)
-      raise Error, "In-place rename already ran or #{TEMPLATE_GEM}.gemspec is missing in #{template_root}"
-    end
-    if names[:gem_name] == TEMPLATE_GEM
-      raise Error, "Choose a new gem name different from #{TEMPLATE_GEM.inspect}"
-    end
+    raise Error, "In-place rename already ran or #{TEMPLATE_GEM}.gemspec is missing in #{template_root}" unless File.exist?(sentinel_gemspec)
+    raise Error, "Choose a new gem name different from #{TEMPLATE_GEM.inspect}" if names[:gem_name] == TEMPLATE_GEM
 
     files = collect_template_files(template_root)
     staged = files.map do |rel|
@@ -197,13 +187,13 @@ if $PROGRAM_NAME == __FILE__
   begin
     parser.parse!(ARGV)
     raw_name = ARGV.shift
-    raise SpinGemTemplateGenerator::Error, "Unexpected extra arguments: #{ARGV.join(' ')}" unless ARGV.empty?
+    raise SpinGemTemplateGenerator::Error, "Unexpected extra arguments: #{ARGV.join(" ")}" unless ARGV.empty?
 
     if in_place
-      dest = SpinGemTemplateGenerator.rename_in_place(template_root: template_root, raw_name: raw_name)
+      dest = SpinGemTemplateGenerator.rename_in_place(template_root:, raw_name:)
       puts "Renamed template repository in place at #{dest}"
     else
-      dest = SpinGemTemplateGenerator.generate_sibling(template_root: template_root, raw_name: raw_name, parent_dir: parent_dir)
+      dest = SpinGemTemplateGenerator.generate_sibling(template_root:, raw_name:, parent_dir:)
       puts "Created #{dest}"
     end
     puts "Next steps:"
