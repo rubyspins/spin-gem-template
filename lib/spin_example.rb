@@ -5,9 +5,7 @@ require_relative "spin_example/version"
 module SpinExample
   @init_count = (@init_count || 0) + 1
 
-  def self.init_count
-    @init_count
-  end
+  def self.init_count = @init_count
 
   # Format a trimmed label with an exclamation mark.
   # Raises ArgumentError when the input is nil or blank.
