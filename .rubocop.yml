@@ -10,8 +10,6 @@ Style/GlobalVars:
   Exclude: [bin/**/*]
 Lint/DuplicateBranch:
   Exclude: [bin/support/compat_report.rb]
-# The require spellings `gem "spin-example"` and spin use.
+# The require spelling `gem "spin-example"` uses.
 Naming/FileName:
   Exclude: [spin-example.rb, lib/spin-example.rb]
-Gemspec/DevelopmentDependencies:
-  Enabled: false # rbs stays in the gemspec
