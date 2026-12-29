@@ -52,6 +52,10 @@ To emit a machine-readable compatibility report (including gem version, source d
 
 `bin/lint` checks the code with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint), and `bin/lint -a` fixes what it safely can.
 
+### Strict mode
+
+`bin/strict` checks the files that say `# strict: true`: nothing in them may fall back to dynamic execution unless `sig/` declares it or a comment gives the reason. It needs Spinel on `PATH`. The [rules](https://github.com/rubyspins/spin-lint#strict-mode) are in spin-lint. To leave strict mode out, remove the comments.
+
 ## Package layout (one implementation)
 
 | File | Responsibility |
