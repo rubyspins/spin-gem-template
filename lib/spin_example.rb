@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+# strict: true
 
 require_relative "spin_example/version"
 
@@ -26,7 +27,7 @@ module SpinExample
     tags.each do |tag|
       next if tag.nil?
 
-      text = tag.to_s.strip
+      text = tag.to_s.strip # strict: allow a tag may be any object
       cleaned << text unless text.empty?
     end
     cleaned.join(separator)
