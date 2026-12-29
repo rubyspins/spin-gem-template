@@ -173,7 +173,7 @@ if $PROGRAM_NAME == __FILE__
     opts.separator "Create a new Spinel- and CRuby-compatible Ruby gem from this template."
     opts.separator "Supports both spin-* names (e.g. spin-slug) and independent names (e.g. my-library)."
     opts.separator ""
-    opts.separator "Prerequisites: Ruby >= 3.2, Bundler, and Spinel (spin + spinel on PATH) to run bin/verify."
+    opts.separator "Prerequisites: Ruby >= 3.4, Bundler, and Spinel (spin + spinel on PATH) to run bin/verify."
     opts.separator ""
     opts.on("--dir DIR", "Parent directory for the new gem (default: sibling of template)") { |d| parent_dir = d }
     opts.on("--in-place", "One-time rename inside a repository created via GitHub 'Use this template'") { in_place = true }

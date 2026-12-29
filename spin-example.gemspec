@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.summary = "Minimal CRuby and Spinel compatible Ruby library (spin-example)."
   spec.description = "Dependency-free Ruby library verified on both CRuby and Spinel."
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2"
+  spec.required_ruby_version = ">= 3.4"
 
   # Explicit file list works before the first git commit and ships both require spellings.
   spec.files = [
